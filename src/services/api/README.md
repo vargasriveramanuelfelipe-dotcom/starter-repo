@@ -54,6 +54,14 @@ useEffect(() => {
 }, [])
 ```
 
+## Servicio de reportes
+
+`reportsService.js` ofrece `createReport({ description, userId, photoId })`,
+`getReports()`, `getReportById(id)`, `updateReport(id, changes)` y
+`deleteReport(id)`. `photoId` es opcional al crear y puede ser `null`; para
+actualizar, `changes` acepta `description`, `userId` o `photoId`. Las consultas
+de reportes incluyen los datos relacionados del usuario y la fotografía.
+
 ## Importante
 
 - `exampleService.js` **no se llama automáticamente** en el starter. Así la app funciona sin Supabase.

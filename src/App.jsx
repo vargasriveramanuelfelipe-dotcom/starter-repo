@@ -13,7 +13,7 @@ function App() {
       <header className="app-header">
         <div className="container">
           <Link to="/" className="app-header__brand">
-            Starter PWA
+            Voz360
           </Link>
         </div>
       </header>
