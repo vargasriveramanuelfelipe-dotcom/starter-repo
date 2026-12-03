@@ -1,14 +1,14 @@
 /* Variables de diseño compartidas por toda la aplicación. */
 :root {
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-soft: #eff6ff;
-  --color-text: #111827;
-  --color-text-muted: #4b5563;
-  --color-background: #f9fafb;
+  --color-primary: #156b70;
+  --color-primary-hover: #11575b;
+  --color-primary-soft: #dfece8;
+  --color-text: #17242a;
+  --color-text-muted: #607078;
+  --color-background: #f7f4eb;
   --color-surface: #ffffff;
-  --color-border: #d1d5db;
-  --color-focus: #f59e0b;
+  --color-border: #cbd4d0;
+  --color-focus: #315ca8;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -16,8 +16,8 @@
   --space-4: 1.5rem;
   --space-5: 2.5rem;
 
-  --radius: 0.75rem;
-  --radius-small: 0.375rem;
+  --radius: 0.7rem;
+  --radius-small: 0.35rem;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -35,6 +35,10 @@
 body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 92% 8%, rgb(49 92 168 / 5%) 0 2px, transparent 3px) 0 0 / 22px 22px,
+    var(--color-background);
 }
 
 #root {
@@ -47,6 +51,10 @@ h1,
 h2,
 h3 {
   line-height: 1.25;
+}
+
+h1, h2, h3 {
+  font-family: Georgia, 'Times New Roman', serif;
 }
 
 h1 {
@@ -94,42 +102,93 @@ main:focus {
 
 .container {
   width: 100%;
-  max-width: 72rem;
+  max-width: 74rem;
   margin: 0 auto;
   padding: 0 var(--space-3);
 }
 
 .app-header {
-  background-color: var(--color-primary);
+  border-bottom: 1px solid #cbd8d5;
+  background: rgb(247 244 235 / 94%);
 }
 
 .app-header .container {
   display: flex;
   align-items: center;
-  min-height: 3.5rem;
+  min-height: 4.25rem;
+  gap: var(--space-3);
 }
 
 .app-header__brand {
-  color: #ffffff;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #17242a;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.25rem;
+  font-weight: 800;
   text-decoration: none;
 }
 
-.app-header__brand:hover {
-  text-decoration: underline;
+.app-header__mark {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  background: #156b70;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+
+.app-header__institution {
+  margin-left: auto;
+  color: #607078;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-header__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+}
+
+.app-header__nav a {
+  border-radius: 999px;
+  color: #607078;
+  padding: 0.35rem 0.7rem;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.app-header__nav a.active {
+  background: #dfece8;
+  color: #156b70;
 }
 
 .app-main {
   flex: 1;
-  padding-top: var(--space-5);
-  padding-bottom: var(--space-5);
+  padding-top: clamp(1.5rem, 4vw, 3.25rem);
+  padding-bottom: clamp(2rem, 5vw, 4rem);
 }
 
 .app-footer {
   padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid #d7ded9;
   color: var(--color-text-muted);
   font-size: 0.875rem;
+}
+
+.app-footer .container {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .skip-link {
@@ -183,6 +242,12 @@ main:focus {
 @media (max-width: 480px) {
   .button {
     width: 100%;
+  }
+  .app-header__institution {
+    display: none;
+  }
+  .app-footer .container {
+    display: grid;
   }
 }
 

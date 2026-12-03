@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import AppRouter from './routes/AppRouter.jsx'
 
 // App define la estructura común a todas las pantallas (cabecera, contenido, pie).
@@ -13,8 +13,14 @@ function App() {
       <header className="app-header">
         <div className="container">
           <Link to="/" className="app-header__brand">
-            Voz360
+            <span className="app-header__mark" aria-hidden="true">V</span>
+            <span>Voz360</span>
           </Link>
+          <nav className="app-header__nav" aria-label="Navegación principal">
+            <NavLink to="/" end>Reportante</NavLink>
+            <NavLink to="/admin">Gestión</NavLink>
+          </nav>
+          <span className="app-header__institution">Sistema de reportes institucionales</span>
         </div>
       </header>
 
@@ -24,7 +30,8 @@ function App() {
 
       <footer className="app-footer">
         <div className="container">
-          <p>Desarrollo Multiusuario / Multiplataforma</p>
+          <p>Voz360 <span aria-hidden="true">·</span> Cada voz cuenta</p>
+          <p>Ayuda y soporte institucional</p>
         </div>
       </footer>
     </>

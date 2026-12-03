@@ -1,15 +1,51 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
+import NotificationInbox from '../../components/NotificationInbox/NotificationInbox.jsx'
 import { isSupabaseConfigured } from '../../lib/supabaseClient.js'
-import { getCurrentSession, login, logout } from '../../services/api/authService.js'
+import { getCurrentSession, login, logout, register } from '../../services/api/authService.js'
+import { createIncidentReport, getIncidentReports } from '../../services/api/incidentReportService.js'
+import { getProfile, requestManagerAccess } from '../../services/api/profileService.js'
 import './HomePage.css'
 
 function HomePage() {
+  const navigate = useNavigate()
+  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [accountType, setAccountType] = useState('reporter')
+  const [isRegistering, setIsRegistering] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [session, setSession] = useState(null)
+  const [managerRequestPending, setManagerRequestPending] = useState(false)
+  const [isRequestingManager, setIsRequestingManager] = useState(false)
   const [isRestoringSession, setIsRestoringSession] = useState(isSupabaseConfigured)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [activeFilter, setActiveFilter] = useState('Todos')
+  const [formError, setFormError] = useState('')
+  const [publishedMessage, setPublishedMessage] = useState('')
+  const [draft, setDraft] = useState({
+    category: '',
+    description: '',
+    location: '',
+    photoName: '',
+  })
+  const [reports, setReports] = useState([])
+
+  async function activateSession(currentSession) {
+    const profile = await getProfile(currentSession.user.id)
+    if (profile.role === 'manager') {
+      navigate('/admin', { replace: true })
+      return
+    }
+
+    setSession(currentSession)
+    setDisplayName(profile.display_name)
+    setManagerRequestPending(profile.manager_requested)
+    const userReports = await getIncidentReports({ ownOnly: true })
+    setReports(userReports)
+  }
 
   useEffect(() => {
     let isActive = true
@@ -22,8 +58,8 @@ function HomePage() {
     }
 
     getCurrentSession()
-      .then((currentSession) => {
-        if (isActive) setSession(currentSession)
+      .then(async (currentSession) => {
+        if (currentSession && isActive) await activateSession(currentSession)
       })
       .catch((error) => {
         if (isActive) {
@@ -48,16 +84,46 @@ function HomePage() {
     setIsSubmitting(true)
 
     try {
+      if (isRegistering) {
+        const data = await register({
+          displayName,
+          email,
+          password,
+          requestManager: accountType === 'manager',
+        })
+
+        if (data.session) {
+          await activateSession(data.session)
+          setPassword('')
+          setFeedback({
+            type: 'success',
+            message: accountType === 'manager'
+              ? 'Cuenta creada. La solicitud de gestor requiere aprobación institucional.'
+              : 'Cuenta de reportante creada correctamente.',
+          })
+        } else {
+          setIsRegistering(false)
+          setPassword('')
+          setFeedback({
+            type: 'success',
+            message: accountType === 'manager'
+              ? 'Cuenta creada. Confirma tu correo; tu solicitud de gestor debe ser aprobada.'
+              : 'Cuenta creada. Confirma tu correo para iniciar sesión.',
+          })
+        }
+        return
+      }
+
       const data = await login(email, password)
       if (!data?.session) {
         throw new Error('La autenticación no creó una sesión activa.')
       }
 
-      setSession(data.session)
+      await activateSession(data.session)
       setPassword('')
       setFeedback({
         type: 'success',
-        message: 'Conexión autenticada. Tu sesión está activa.',
+        message: 'Sesión iniciada correctamente.',
       })
     } catch (error) {
       setFeedback({
@@ -75,6 +141,7 @@ function HomePage() {
     try {
       await logout()
       setSession(null)
+      setReports([])
       setPassword('')
       setFeedback({
         type: 'info',
@@ -91,88 +158,305 @@ function HomePage() {
   const authenticatedEmail =
     session?.user?.email ?? session?.user?.user_metadata?.email ?? email
 
+  const visibleReports = reports.filter((report) => {
+    const matchesFilter = activeFilter === 'Todos' || report.status === activeFilter
+    const text = `${report.description} ${report.category} ${report.location} ${report.id}`.toLowerCase()
+    return matchesFilter && text.includes(search.trim().toLowerCase())
+  })
+
+  async function handleManagerRequest() {
+    setFeedback(null)
+    setIsRequestingManager(true)
+    try {
+      await requestManagerAccess()
+      setManagerRequestPending(true)
+      setFeedback({ type: 'success', message: 'Solicitud de acceso como gestor enviada para aprobación.' })
+    } catch (error) {
+      setFeedback({ type: 'error', message: error instanceof Error ? error.message : 'No se pudo enviar la solicitud.' })
+    } finally {
+      setIsRequestingManager(false)
+    }
+  }
+
+  function openModal() {
+    setFormError('')
+    setPublishedMessage('')
+    setIsModalOpen(true)
+  }
+
+  function closeModal() {
+    setIsModalOpen(false)
+    setFormError('')
+  }
+
+  function updateDraft(event) {
+    const { name, value } = event.target
+    setDraft((current) => ({ ...current, [name]: value }))
+  }
+
+  async function publishReport(event) {
+    event.preventDefault()
+
+    if (!draft.category || !draft.description.trim() || !draft.location.trim()) {
+      setFormError('Completa categoría, descripción y ubicación para publicar.')
+      return
+    }
+
+    try {
+      const report = await createIncidentReport(draft)
+      setReports((current) => [report, ...current])
+      setDraft({ category: '', description: '', location: '', photoName: '' })
+      setIsModalOpen(false)
+      setPublishedMessage(`Reporte #${report.id} enviado. Recibirás una notificación de confirmación.`)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'No se pudo publicar el reporte.')
+    }
+  }
+
   return (
     <section className="home-page" aria-labelledby="home-title">
-      <title>Voz360 · Inicio de sesión</title>
+      <title>{session ? 'Voz360 · Mis reportes' : 'Voz360 · Inicio de sesión'}</title>
 
-      <div className="home-page__intro">
-        <div className="home-page__brand-mark" aria-hidden="true">
-          <span>V</span>
-        </div>
-        <p className="home-page__eyebrow">Plataforma comunitaria</p>
-        <h1 id="home-title">Voz360</h1>
-        <p className="home-page__lead">
-          Envía, consulta y da seguimiento a reportes de tu comunidad desde un mismo lugar.
-        </p>
-
-        <div className="home-page__service-note">
-          <span className="home-page__service-icon" aria-hidden="true">✓</span>
-          <p>
-            <strong>Un canal claro para hacerte escuchar.</strong>
-            <span>Registra incidentes y haz seguimiento a su atención.</span>
-          </p>
-        </div>
-
-        <div className="home-page__connection" role="status" aria-live="polite">
-          <span
-            className={`home-page__connection-dot ${
-              session ? 'home-page__connection-dot--connected' : ''
-            }`}
-            aria-hidden="true"
-          />
-          <div>
-            <strong>
-              {!isSupabaseConfigured
-                ? 'Servicio no configurado'
-                : session
-                  ? 'Conexión autenticada'
-                  : isRestoringSession
-                    ? 'Comprobando sesión'
-                    : 'Variables configuradas'}
-            </strong>
-            <span>
-              {!isSupabaseConfigured
-                ? 'Revisa docs/SUPABASE_SETUP.md para habilitar el acceso.'
-                : session
-                  ? 'Autenticación válida mediante Supabase.'
-                  : 'El acceso real se valida al iniciar sesión.'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="home-page__panel">
-        {session ? (
-          <section className="home-page__authenticated" aria-labelledby="authenticated-title">
-            <p className="home-page__form-kicker">Sesión activa</p>
-            <h2 id="authenticated-title">Bienvenido a Voz360</h2>
-            <p className="home-page__authenticated-copy">
-              Estás autenticado como
-              <strong>{authenticatedEmail}</strong>
+      {session ? (
+        <div className="dashboard">
+          <aside className="dashboard__rail" aria-label="Resumen de reportes">
+            <p className="dashboard__kicker">Panel comunitario</p>
+            <h1 id="home-title">Mis reportes</h1>
+            <p className="dashboard__intro">
+              {displayName ? `Hola, ${displayName}.` : authenticatedEmail ? `Hola, ${authenticatedEmail.split('@')[0]}.` : 'Hola.'}{' '}
+              Revisa el estado de tus solicitudes.
             </p>
+
+            <div className="dashboard__summary">
+              <div><strong>{reports.filter((report) => report.status !== 'Atendido').length}</strong><span>Activos</span></div>
+              <div><strong>{reports.filter((report) => report.status === 'Atendido').length}</strong><span>Atendidos</span></div>
+              <div><strong>360°</strong><span>Seguimiento</span></div>
+            </div>
+
+            {managerRequestPending && (
+              <p className="dashboard__request-status" role="status">
+                Solicitud de acceso como gestor pendiente de aprobación.
+              </p>
+            )}
+
+            <div className="dashboard__offline" role="status">
+              <span aria-hidden="true">●</span>
+              <p><strong>Modo conectado</strong><span>Los datos están disponibles</span></p>
+            </div>
+
+            <button type="button" className="dashboard__logout" onClick={handleLogout}>Cerrar sesión</button>
+            {!managerRequestPending && (
+              <button
+                type="button"
+                className="dashboard__manager-request"
+                onClick={handleManagerRequest}
+                disabled={isRequestingManager}
+              >
+                {isRequestingManager ? 'Enviando solicitud…' : 'Solicitar acceso como gestor'}
+              </button>
+            )}
+          </aside>
+
+          <div className="dashboard__main">
+            <div className="dashboard__toolbar">
+              <button type="button" className="button dashboard__new" onClick={openModal}>
+                <span aria-hidden="true">＋</span> Nuevo reporte
+              </button>
+              <NotificationInbox userId={session.user.id} />
+              <label className="dashboard__search">
+                <span aria-hidden="true">⌕</span>
+                <span className="sr-only">Buscar reportes</span>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar por folio o lugar"
+                />
+              </label>
+            </div>
 
             {feedback && (
               <p className={`home-page__feedback home-page__feedback--${feedback.type}`} role="status">
                 {feedback.message}
               </p>
             )}
+            {publishedMessage && (
+              <p className="dashboard__published" role="status">{publishedMessage}</p>
+            )}
 
-            <button type="button" className="button home-page__submit" onClick={handleLogout}>
-              Cerrar sesión
-            </button>
-          </section>
-        ) : (
+            <div className="dashboard__filters" aria-label="Filtrar reportes">
+              {['Todos', 'Pendiente', 'En revisión', 'Atendido'].map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  className={activeFilter === filter ? 'is-active' : ''}
+                  onClick={() => setActiveFilter(filter)}
+                  aria-pressed={activeFilter === filter}
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
+
+            <div className="report-list" aria-live="polite">
+              {visibleReports.length ? visibleReports.map((report) => (
+                <article className="report-card" key={report.id}>
+                  <div className="report-card__top">
+                    <span className="report-card__folio">V360-{report.id}</span>
+                    <span className={`status status--${report.status.toLowerCase().replace(' ', '-')}`}>
+                      {report.status}
+                    </span>
+                  </div>
+                  <h2>{report.description.length > 48 ? `${report.description.slice(0, 48)}…` : report.description}</h2>
+                  <p className="report-card__description">{report.description}</p>
+                  <div className="report-card__meta">
+                    <span><b>Tipo</b> {report.category}</span>
+                    <span><b>Lugar</b> {report.location}</span>
+                    <span><b>Fecha</b> {new Date(report.created_at).toLocaleDateString('es')}</span>
+                  </div>
+                  {report.manager_response && (
+                    <p className="report-card__response"><b>Respuesta institucional:</b> {report.manager_response}</p>
+                  )}
+                </article>
+              )) : (
+                <div className="report-list__empty">
+                  <strong>No encontramos reportes.</strong>
+                  <span>Prueba otra búsqueda o cambia el filtro.</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isModalOpen && (
+            <div className="report-modal-backdrop" role="presentation" onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeModal()
+            }}>
+              <section className="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+                <div className="report-modal__header">
+                  <div>
+                    <p>Nuevo registro</p>
+                    <h2 id="report-modal-title">Describe lo ocurrido</h2>
+                  </div>
+                  <button type="button" className="report-modal__close" onClick={closeModal} aria-label="Cerrar">×</button>
+                </div>
+
+                <form onSubmit={publishReport} noValidate>
+                  {formError && <p className="report-modal__error" role="alert">{formError}</p>}
+                  <label>
+                    Categoría
+                    <select name="category" value={draft.category} onChange={updateDraft}>
+                      <option value="">Selecciona una categoría</option>
+                      <option value="Convivencia">Convivencia</option>
+                      <option value="Infraestructura">Infraestructura</option>
+                      <option value="Servicios">Servicios</option>
+                      <option value="Seguridad">Seguridad</option>
+                    </select>
+                  </label>
+                  <label>
+                    Descripción
+                    <textarea
+                      name="description"
+                      value={draft.description}
+                      onChange={updateDraft}
+                      rows="4"
+                      placeholder="Explica qué sucedió y cuándo..."
+                    />
+                  </label>
+                  <label>
+                    Ubicación
+                    <input
+                      name="location"
+                      value={draft.location}
+                      onChange={updateDraft}
+                      placeholder="Ej. Edificio B, aula 108"
+                    />
+                  </label>
+                  <label className="report-modal__upload">
+                    Evidencia fotográfica <span>Opcional</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => setDraft((current) => ({
+                        ...current,
+                        photoName: event.target.files?.[0]?.name ?? '',
+                      }))}
+                    />
+                    <span className="report-modal__upload-button">
+                      ＋ {draft.photoName || 'Adjuntar una foto'}
+                    </span>
+                  </label>
+                  <div className="report-modal__actions">
+                    <button type="button" className="button button--secondary" onClick={closeModal}>Cancelar</button>
+                    <button type="submit" className="button">Publicar reporte</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="login-layout">
+          <div className="home-page__intro">
+            <div className="signal-motif" aria-hidden="true">
+              <span /><span /><span /><span />
+            </div>
+            <p className="home-page__eyebrow">Plataforma comunitaria</p>
+            <h1 id="home-title">Tu voz<br />importa.</h1>
+            <p className="home-page__lead">
+              Un canal institucional para reconocer incidentes, acompañar a quienes participan y resolver con trazabilidad.
+            </p>
+            <div className="home-page__promise">
+              <span aria-hidden="true">01</span>
+              <p><strong>Escucha cada voz</strong><span>Reporta de forma clara y segura.</span></p>
+            </div>
+          </div>
+
+          <div className="home-page__panel">
           <form className="home-page__form" onSubmit={handleSubmit} noValidate={!isSupabaseConfigured}>
             <p className="home-page__form-kicker">Acceso seguro</p>
-            <h2>Inicia sesión</h2>
+            <h2>{isRegistering ? 'Crea tu cuenta' : 'Inicia sesión'}</h2>
             <p className="home-page__form-copy">
-              Ingresa tus datos para acceder a tu cuenta.
+              {isRegistering ? 'Regístrate para reportar incidentes y seguir su atención.' : 'Ingresa tus datos para acceder a tu cuenta.'}
             </p>
 
             {feedback && (
               <p className={`home-page__feedback home-page__feedback--${feedback.type}`} role="alert">
                 {feedback.message}
               </p>
+            )}
+
+            {isRegistering && (
+              <>
+                <div className="home-page__field">
+                  <label htmlFor="display-name">Nombre</label>
+                  <input
+                    id="display-name"
+                    name="display-name"
+                    autoComplete="name"
+                    required
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                <div className="home-page__field">
+                  <label htmlFor="account-type">Tipo de acceso</label>
+                  <select
+                    id="account-type"
+                    value={accountType}
+                    onChange={(event) => setAccountType(event.target.value)}
+                    disabled={isSubmitting}
+                  >
+                    <option value="reporter">Reportante</option>
+                    <option value="manager">Solicitar acceso como gestor</option>
+                  </select>
+                  {accountType === 'manager' && (
+                    <span className="home-page__field-hint">
+                      El acceso de gestor requiere aprobación institucional.
+                    </span>
+                  )}
+                </div>
+              </>
             )}
 
             <div className="home-page__field">
@@ -198,8 +482,9 @@ function HomePage() {
                 id="password"
                 name="password"
                 type="password"
-                autoComplete="current-password"
+                autoComplete={isRegistering ? 'new-password' : 'current-password'}
                 required
+                minLength={isRegistering ? 8 : undefined}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Ingresa tu contraseña"
@@ -217,8 +502,20 @@ function HomePage() {
               {isRestoringSession
                 ? 'Comprobando sesión…'
                 : isSubmitting
-                  ? 'Iniciando sesión…'
-                  : 'Iniciar sesión'}
+                  ? isRegistering ? 'Creando cuenta…' : 'Iniciando sesión…'
+                  : isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
+            </button>
+
+            <button
+              type="button"
+              className="home-page__mode-switch"
+              onClick={() => {
+                setFeedback(null)
+                setIsRegistering((current) => !current)
+              }}
+              disabled={isSubmitting || isRestoringSession || !isSupabaseConfigured}
+            >
+              {isRegistering ? 'Ya tengo una cuenta · Iniciar sesión' : '¿Primera vez? Crear cuenta'}
             </button>
 
             {!isSupabaseConfigured && (
@@ -227,8 +524,9 @@ function HomePage() {
               </p>
             )}
           </form>
+          </div>
+          </div>
         )}
-      </div>
     </section>
   )
 }

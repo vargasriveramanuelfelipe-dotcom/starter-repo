@@ -20,6 +20,29 @@ export async function login(email, password) {
   return data
 }
 
+export async function register({ displayName, email, password, requestManager }) {
+  const normalizedEmail = typeof email === 'string' ? email.trim() : ''
+  const normalizedName = typeof displayName === 'string' ? displayName.trim() : ''
+
+  if (!normalizedName || !normalizedEmail || typeof password !== 'string' || password.length < 8) {
+    throw new Error('Ingresa tu nombre, correo y una contraseña de al menos 8 caracteres.')
+  }
+
+  const { data, error } = await getSupabaseClient().auth.signUp({
+    email: normalizedEmail,
+    password,
+    options: {
+      data: {
+        display_name: normalizedName,
+        request_manager: Boolean(requestManager),
+      },
+    },
+  })
+
+  if (error) throw new Error(`No se pudo crear la cuenta: ${error.message}`)
+  return data
+}
+
 export async function getCurrentSession() {
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.auth.getSession()

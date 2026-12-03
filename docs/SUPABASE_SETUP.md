@@ -244,6 +244,56 @@ La función guarda el secreto **del lado servidor** (como secreto de Supabase) y
 
 > Solo crea una Edge Function si realmente existe una necesidad de **lógica segura del lado servidor**. Para leer y escribir en tus tablas **no la necesitas**: basta con el servicio + RLS.
 
+## 8. Roles y notificaciones de Voz360
+
+Para habilitar cuentas de reportante y gestor, ejecuta una sola vez
+[`supabase/voz360-roles-notifications.sql`](../supabase/voz360-roles-notifications.sql)
+desde **Supabase → SQL Editor**. El script crea perfiles vinculados a Supabase
+Auth, reportes con acceso restringido por RLS, notificaciones persistentes y
+triggers para avisos automáticos.
+
+El esquema nuevo usa `incident_reports` para asociar cada reporte directamente
+con el usuario autenticado. No borra ni transforma las tablas del esquema
+anterior (`users`, `reports`, `photos`); si ya contienen reportes reales, deben
+migrarse y vincularse con sus cuentas antes de cambiar el tráfico de la app.
+
+- Una cuenta nueva recibe el rol `reporter`; la interfaz lo presenta como **Reportante**.
+- Elegir “Solicitar acceso como gestor” no concede permisos. La cuenta sigue siendo reportante hasta que un gestor la apruebe.
+- Ninguna cuenta puede cambiar su propio rol desde el navegador.
+- Al crear un reporte, se notifica a todos los gestores y se confirma al reportante.
+- Cambios de estado y respuestas del gestor generan notificaciones para el reportante.
+- Las notificaciones se guardan en la base de datos y la bandeja se actualiza con Supabase Realtime.
+
+### Autorizar al primer gestor
+
+Como todavía no existe ningún gestor que pueda aprobar solicitudes, crea la primera
+cuenta con el formulario de la app (selecciona “Solicitar acceso como gestor”),
+confirma el correo si Supabase lo requiere y luego ejecuta este SQL sustituyendo
+el correo:
+
+```sql
+update public.profiles
+set role = 'manager', manager_requested = false
+where lower(email) = lower('gestor@institucion.edu');
+```
+
+Después de ese primer usuario, los gestores pueden aprobar solicitudes desde
+**Gestión → Solicitudes para ser gestor**. Comparte el enlace de Vercel terminado
+en `/admin` con el personal autorizado. La página verifica el rol en Supabase y
+RLS también protege los datos, incluso si alguien intenta llamar la API fuera de
+la interfaz.
+
+### Publicación en Vercel
+
+En **Project → Settings → Environment Variables** configura
+`VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` para los entornos deseados
+(Production, Preview y/o Development), y vuelve a desplegar. No agregues claves
+`service_role` ni `sb_secret` a Vercel como variables `VITE_`.
+
+En **Supabase → Authentication → URL Configuration**, configura el dominio de
+producción de Vercel como **Site URL** y añádelo a **Redirect URLs** para que la
+confirmación de correo vuelva al sitio publicado.
+
 ---
 
 ## Problemas frecuentes

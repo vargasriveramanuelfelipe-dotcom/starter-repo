@@ -1,0 +1,120 @@
+.notification-inbox {
+  position: relative;
+  z-index: 5;
+}
+
+.notification-inbox__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  border: 1px solid #cbd5d1;
+  background: #fff;
+  color: #23434a;
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.notification-inbox__toggle > span:first-child {
+  color: #156b70;
+  font-size: 1.15rem;
+}
+
+.notification-inbox__toggle b {
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: #e66b4f;
+  color: #fff;
+  font-size: 0.68rem;
+}
+
+.notification-inbox__panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: 28rem;
+  overflow: auto;
+  border: 1px solid #cbd5d1;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(23 36 42 / 16%);
+}
+
+.notification-inbox__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid #dde3df;
+}
+
+.notification-inbox__heading h2 {
+  margin: 0;
+  color: #17242a;
+  font-size: 1rem;
+}
+
+.notification-inbox__heading > span {
+  color: #607078;
+  font-size: 0.72rem;
+}
+
+.notification-inbox__panel ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-inbox__panel li {
+  border-bottom: 1px solid #edf0ed;
+}
+
+.notification-inbox__panel li.is-unread {
+  background: #edf5f3;
+}
+
+.notification-inbox__panel li button {
+  display: grid;
+  width: 100%;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  padding: 0.8rem 1rem;
+  color: #607078;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notification-inbox__panel li strong {
+  color: #17242a;
+  font-size: 0.82rem;
+}
+
+.notification-inbox__panel li span {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.notification-inbox__panel time {
+  color: #607078;
+  font-size: 0.68rem;
+}
+
+.notification-inbox__empty,
+.notification-inbox__error {
+  padding: 1.1rem;
+  color: #607078;
+  font-size: 0.82rem;
+}
+
+.notification-inbox__error {
+  color: #74312c;
+}
