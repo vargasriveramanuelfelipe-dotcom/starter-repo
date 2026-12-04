@@ -499,6 +499,17 @@
   line-height: 1.45;
 }
 
+.report-card__photo {
+  display: block;
+  width: 100%;
+  max-height: 26rem;
+  margin-top: 0.85rem;
+  border: 1px solid #cbd5d1;
+  background: #edf0ed;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .report-card__meta {
   flex-wrap: wrap;
   margin-top: 0.75rem;
@@ -734,14 +745,14 @@
   gap: 0.6rem;
 }
 
-.report-modal__capture-status {
+.report-modal__photo-status {
   margin: 0;
   color: #217c62;
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
 
-.report-modal__capture-status strong {
+.report-modal__photo-status strong {
   color: #17242a;
 }
 
@@ -852,6 +863,10 @@
 
   .report-card__meta {
     display: grid;
+  }
+
+  .report-card__photo {
+    max-height: 18rem;
   }
 
   .report-modal {

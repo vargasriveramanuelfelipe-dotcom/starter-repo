@@ -8,7 +8,11 @@ import {
   requestCameraStream,
   stopCameraStream,
 } from '../../services/device/cameraService.js'
-import { createIncidentReport, getIncidentReports } from '../../services/api/incidentReportService.js'
+import {
+  createIncidentReport,
+  getIncidentReports,
+  validateIncidentPhoto,
+} from '../../services/api/incidentReportService.js'
 import { getProfile, requestManagerAccess } from '../../services/api/profileService.js'
 import './HomePage.css'
 
@@ -33,7 +37,7 @@ function HomePage() {
   const [cameraStream, setCameraStream] = useState(null)
   const [isCameraStarting, setIsCameraStarting] = useState(false)
   const [cameraError, setCameraError] = useState('')
-  const [capturedPhoto, setCapturedPhoto] = useState(null)
+  const [photoFile, setPhotoFile] = useState(null)
   const cameraVideoRef = useRef(null)
   const cameraStreamRef = useRef(null)
   const cameraRequestIdRef = useRef(0)
@@ -277,7 +281,7 @@ function HomePage() {
       }
 
       const file = new File([blob], `voz360-${Date.now()}.jpg`, { type: 'image/jpeg' })
-      setCapturedPhoto(file)
+      setPhotoFile(file)
       setDraft((current) => ({ ...current, photoName: file.name }))
       stopCamera()
     }, 'image/jpeg', 0.9)
@@ -297,10 +301,10 @@ function HomePage() {
     }
 
     try {
-      const report = await createIncidentReport(draft)
+      const report = await createIncidentReport({ ...draft, photoFile })
       setReports((current) => [report, ...current])
       setDraft({ category: '', description: '', location: '', photoName: '' })
-      setCapturedPhoto(null)
+      setPhotoFile(null)
       stopCamera()
       setIsModalOpen(false)
       setPublishedMessage(`Reporte #${report.id} enviado. Recibirás una notificación de confirmación.`)
@@ -413,6 +417,14 @@ function HomePage() {
                   {report.manager_response && (
                     <p className="report-card__response"><b>Respuesta institucional:</b> {report.manager_response}</p>
                   )}
+                  {report.photo_url && (
+                    <img
+                      className="report-card__photo"
+                      src={report.photo_url}
+                      alt={`Evidencia fotográfica del reporte V360-${report.id}`}
+                      loading="lazy"
+                    />
+                  )}
                 </article>
               )) : (
                 <div className="report-list__empty">
@@ -473,13 +485,24 @@ function HomePage() {
                       <label className="report-modal__upload">
                         <input
                           type="file"
-                          accept="image/*"
+                          accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
                           onChange={(event) => {
                             stopCamera()
-                            setCapturedPhoto(null)
+                            const file = event.currentTarget.files?.[0] ?? null
+                            setFormError('')
+                            try {
+                              validateIncidentPhoto(file)
+                            } catch (error) {
+                              event.currentTarget.value = ''
+                              setPhotoFile(null)
+                              setDraft((current) => ({ ...current, photoName: '' }))
+                              setFormError(error instanceof Error ? error.message : 'La imagen seleccionada no es válida.')
+                              return
+                            }
+                            setPhotoFile(file)
                             setDraft((current) => ({
                               ...current,
-                              photoName: event.target.files?.[0]?.name ?? '',
+                              photoName: file?.name ?? '',
                             }))
                           }}
                         />
@@ -498,7 +521,7 @@ function HomePage() {
                       </button>
                     </div>
                     <p className="report-modal__evidence-note">
-                      La foto queda seleccionada en este dispositivo; el envío actual solo guarda categoría, descripción y ubicación.
+                      La imagen se guarda de forma privada y solo es visible para ti y el equipo gestor.
                     </p>
                     {cameraError && <p className="report-modal__error" role="alert">{cameraError}</p>}
                     {cameraStream && (
@@ -509,9 +532,9 @@ function HomePage() {
                         </div>
                       </div>
                     )}
-                    {capturedPhoto && (
-                      <p className="report-modal__capture-status" role="status">
-                        Foto capturada: <strong>{capturedPhoto.name}</strong>
+                    {photoFile && (
+                      <p className="report-modal__photo-status" role="status">
+                        Evidencia seleccionada: <strong>{photoFile.name}</strong>
                       </p>
                     )}
                   </fieldset>

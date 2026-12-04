@@ -264,6 +264,21 @@ migrarse y vincularse con sus cuentas antes de cambiar el tráfico de la app.
 - Cambios de estado y respuestas del gestor generan notificaciones para el reportante.
 - Las notificaciones se guardan en la base de datos y la bandeja se actualiza con Supabase Realtime.
 
+### Activar evidencia fotográfica de reportes
+
+Después de ejecutar `supabase/voz360-roles-notifications.sql`, ejecuta
+[`supabase/voz360-incident-evidence.sql`](../supabase/voz360-incident-evidence.sql)
+desde **Supabase → SQL Editor**. Esta migración idempotente añade `photo_path`
+a `public.incident_reports` y crea o configura el bucket privado
+`incident-evidence` (máximo 10 MiB; JPEG, PNG, WebP y GIF).
+
+La app guarda los archivos bajo el UUID del reportante, con nombre aleatorio.
+Las políticas permiten al reportante operar solo sobre su propio prefijo y a
+los gestores leer las evidencias. La interfaz obtiene URLs firmadas temporales;
+no hagas público el bucket ni agregues claves secretas al frontend. Esta
+migración corresponde al esquema actual `incident_reports`; no usa las tablas
+legadas `reports` o `photos`.
+
 ### Autorizar al primer gestor
 
 Como todavía no existe ningún gestor que pueda aprobar solicitudes, crea la primera

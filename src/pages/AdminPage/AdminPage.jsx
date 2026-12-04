@@ -243,6 +243,16 @@ function AdminPage() {
               <div><dt>Ubicación</dt><dd>{selected.location}</dd></div>
               <div><dt>Reportado</dt><dd>{new Date(selected.created_at).toLocaleString('es')}</dd></div>
             </dl>
+            {selected.photo_url && (
+              <figure className="admin-detail__evidence">
+                <img
+                  src={selected.photo_url}
+                  alt={`Evidencia fotográfica del reporte V360-${selected.id}`}
+                  loading="lazy"
+                />
+                <figcaption>Evidencia fotográfica</figcaption>
+              </figure>
+            )}
             <form className="admin-detail__response" onSubmit={saveResponse}>
               <label htmlFor="admin-response">Respuesta al reportante</label>
               <textarea id="admin-response" value={response} onChange={(event) => setResponse(event.target.value)} rows="4" placeholder="Informa qué acción se realizó o qué sigue..." />
