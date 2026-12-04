@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import NotificationInbox from '../../components/NotificationInbox/NotificationInbox.jsx'
 import { isSupabaseConfigured } from '../../lib/supabaseClient.js'
 import { getCurrentSession, login, logout, register } from '../../services/api/authService.js'
+import {
+  isCameraAvailable,
+  requestCameraStream,
+  stopCameraStream,
+} from '../../services/device/cameraService.js'
 import { createIncidentReport, getIncidentReports } from '../../services/api/incidentReportService.js'
 import { getProfile, requestManagerAccess } from '../../services/api/profileService.js'
 import './HomePage.css'
@@ -25,6 +30,13 @@ function HomePage() {
   const [activeFilter, setActiveFilter] = useState('Todos')
   const [formError, setFormError] = useState('')
   const [publishedMessage, setPublishedMessage] = useState('')
+  const [cameraStream, setCameraStream] = useState(null)
+  const [isCameraStarting, setIsCameraStarting] = useState(false)
+  const [cameraError, setCameraError] = useState('')
+  const [capturedPhoto, setCapturedPhoto] = useState(null)
+  const cameraVideoRef = useRef(null)
+  const cameraStreamRef = useRef(null)
+  const cameraRequestIdRef = useRef(0)
   const [draft, setDraft] = useState({
     category: '',
     description: '',
@@ -32,6 +44,17 @@ function HomePage() {
     photoName: '',
   })
   const [reports, setReports] = useState([])
+
+  useEffect(() => () => {
+    cameraRequestIdRef.current += 1
+    stopCameraStream(cameraStreamRef.current)
+    cameraStreamRef.current = null
+  }, [])
+
+  useEffect(() => {
+    if (!cameraVideoRef.current || !cameraStream) return
+    cameraVideoRef.current.srcObject = cameraStream
+  }, [cameraStream])
 
   async function activateSession(currentSession) {
     const profile = await getProfile(currentSession.user.id)
@@ -185,8 +208,79 @@ function HomePage() {
   }
 
   function closeModal() {
+    stopCamera()
     setIsModalOpen(false)
     setFormError('')
+  }
+
+  function stopCamera() {
+    cameraRequestIdRef.current += 1
+    stopCameraStream(cameraStreamRef.current)
+    cameraStreamRef.current = null
+    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null
+    setCameraStream(null)
+    setIsCameraStarting(false)
+    setCameraError('')
+  }
+
+  async function startCamera() {
+    if (!isCameraAvailable()) {
+      setCameraError('Este navegador o dispositivo no permite acceder a la cámara.')
+      return
+    }
+
+    const requestId = cameraRequestIdRef.current + 1
+    cameraRequestIdRef.current = requestId
+    setCameraError('')
+    setIsCameraStarting(true)
+
+    try {
+      const stream = await requestCameraStream()
+      if (requestId !== cameraRequestIdRef.current) {
+        stopCameraStream(stream)
+        return
+      }
+      cameraStreamRef.current = stream
+      setCameraStream(stream)
+    } catch (error) {
+      if (requestId === cameraRequestIdRef.current) {
+        setCameraError(error instanceof Error ? error.message : 'No se pudo iniciar la cámara.')
+      }
+    } finally {
+      if (requestId === cameraRequestIdRef.current) setIsCameraStarting(false)
+    }
+  }
+
+  function captureCameraPhoto() {
+    const video = cameraVideoRef.current
+    if (!video?.videoWidth || !video.videoHeight) {
+      setCameraError('La cámara todavía no está lista. Inténtalo de nuevo en un momento.')
+      return
+    }
+
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    const context = canvas.getContext('2d')
+    if (!context) {
+      setCameraError('No se pudo preparar la captura. Inténtalo de nuevo.')
+      return
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const requestId = cameraRequestIdRef.current
+
+    canvas.toBlob((blob) => {
+      if (requestId !== cameraRequestIdRef.current) return
+      if (!blob) {
+        setCameraError('No se pudo procesar la foto. Inténtalo de nuevo.')
+        return
+      }
+
+      const file = new File([blob], `voz360-${Date.now()}.jpg`, { type: 'image/jpeg' })
+      setCapturedPhoto(file)
+      setDraft((current) => ({ ...current, photoName: file.name }))
+      stopCamera()
+    }, 'image/jpeg', 0.9)
   }
 
   function updateDraft(event) {
@@ -206,6 +300,8 @@ function HomePage() {
       const report = await createIncidentReport(draft)
       setReports((current) => [report, ...current])
       setDraft({ category: '', description: '', location: '', photoName: '' })
+      setCapturedPhoto(null)
+      stopCamera()
       setIsModalOpen(false)
       setPublishedMessage(`Reporte #${report.id} enviado. Recibirás una notificación de confirmación.`)
     } catch (error) {
@@ -376,15 +472,49 @@ function HomePage() {
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(event) => setDraft((current) => ({
-                        ...current,
-                        photoName: event.target.files?.[0]?.name ?? '',
-                      }))}
+                      onChange={(event) => {
+                        stopCamera()
+                        setCapturedPhoto(null)
+                        setDraft((current) => ({
+                          ...current,
+                          photoName: event.target.files?.[0]?.name ?? '',
+                        }))
+                      }}
                     />
                     <span className="report-modal__upload-button">
                       ＋ {draft.photoName || 'Adjuntar una foto'}
                     </span>
                   </label>
+                  <p className="report-modal__evidence-note">
+                    La foto queda seleccionada en este dispositivo; el envío actual solo guarda categoría, descripción y ubicación.
+                  </p>
+                  <div className="report-modal__camera">
+                    {!cameraStream && (
+                      <button
+                        type="button"
+                        className="button button--secondary report-modal__camera-toggle"
+                        onClick={startCamera}
+                        disabled={isCameraStarting}
+                      >
+                        {isCameraStarting ? 'Activando cámara…' : 'Tomar una foto'}
+                      </button>
+                    )}
+                    {cameraError && <p className="report-modal__error" role="alert">{cameraError}</p>}
+                    {cameraStream && (
+                      <div className="report-modal__camera-view">
+                        <video ref={cameraVideoRef} autoPlay playsInline muted aria-label="Vista previa de la cámara" />
+                        <div className="report-modal__camera-actions">
+                          <button type="button" className="button" onClick={captureCameraPhoto}>Capturar foto</button>
+                          <button type="button" className="button button--secondary" onClick={stopCamera}>Cancelar cámara</button>
+                        </div>
+                      </div>
+                    )}
+                    {capturedPhoto && (
+                      <p className="report-modal__capture-status" role="status">
+                        Foto capturada: <strong>{capturedPhoto.name}</strong>
+                      </p>
+                    )}
+                  </div>
                   <div className="report-modal__actions">
                     <button type="button" className="button button--secondary" onClick={closeModal}>Cancelar</button>
                     <button type="submit" className="button">Publicar reporte</button>

@@ -18,6 +18,11 @@
   cursor: pointer;
 }
 
+.notification-inbox__toggle:hover {
+  border-color: #156b70;
+  background: #edf5f3;
+}
+
 .notification-inbox__toggle > span:first-child {
   color: #156b70;
   font-size: 1.15rem;
@@ -38,19 +43,27 @@
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  width: min(23rem, calc(100vw - 2rem));
-  max-height: 28rem;
-  overflow: auto;
+  z-index: 20;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: min(28rem, calc(100vh - 2rem), calc(100dvh - 2rem));
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid #cbd5d1;
   background: #fff;
   box-shadow: 0 12px 32px rgb(23 36 42 / 16%);
+  overscroll-behavior: contain;
 }
 
 .notification-inbox__heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.9rem 1rem;
+  background: #fff;
   border-bottom: 1px solid #dde3df;
 }
 
@@ -61,6 +74,7 @@
 }
 
 .notification-inbox__heading > span {
+  flex: 0 0 auto;
   color: #607078;
   font-size: 0.72rem;
 }
@@ -83,6 +97,7 @@
 .notification-inbox__panel li button {
   display: grid;
   width: 100%;
+  min-width: 0;
   gap: 0.3rem;
   border: 0;
   background: transparent;
@@ -93,19 +108,26 @@
   cursor: pointer;
 }
 
+.notification-inbox__panel li button:hover {
+  background: rgb(21 107 112 / 6%);
+}
+
 .notification-inbox__panel li strong {
   color: #17242a;
   font-size: 0.82rem;
+  overflow-wrap: anywhere;
 }
 
 .notification-inbox__panel li span {
   font-size: 0.78rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .notification-inbox__panel time {
   color: #607078;
   font-size: 0.68rem;
+  overflow-wrap: anywhere;
 }
 
 .notification-inbox__empty,
@@ -117,4 +139,16 @@
 
 .notification-inbox__error {
   color: #74312c;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .notification-inbox__panel {
+    position: fixed;
+    top: 4rem;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    max-height: min(28rem, calc(100vh - 1.5rem), calc(100dvh - 1.5rem));
+  }
 }
