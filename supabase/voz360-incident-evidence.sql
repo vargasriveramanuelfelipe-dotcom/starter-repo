@@ -21,8 +21,6 @@ set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
-alter table storage.objects enable row level security;
-
 drop policy if exists "reporters_create_reports" on public.incident_reports;
 create policy "reporters_create_reports"
   on public.incident_reports for insert to authenticated
