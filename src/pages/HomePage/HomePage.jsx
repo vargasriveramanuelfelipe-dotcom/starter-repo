@@ -467,45 +467,45 @@ function HomePage() {
                       placeholder="Ej. Edificio B, aula 108"
                     />
                   </label>
-                  <label className="report-modal__upload">
-                    Evidencia fotográfica <span>Opcional</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(event) => {
-                        stopCamera()
-                        setCapturedPhoto(null)
-                        setDraft((current) => ({
-                          ...current,
-                          photoName: event.target.files?.[0]?.name ?? '',
-                        }))
-                      }}
-                    />
-                    <span className="report-modal__upload-button">
-                      ＋ {draft.photoName || 'Adjuntar una foto'}
-                    </span>
-                  </label>
-                  <p className="report-modal__evidence-note">
-                    La foto queda seleccionada en este dispositivo; el envío actual solo guarda categoría, descripción y ubicación.
-                  </p>
-                  <div className="report-modal__camera">
-                    {!cameraStream && (
+                  <fieldset className="report-modal__evidence">
+                    <legend>Evidencia fotográfica <span>Opcional</span></legend>
+                    <div className="report-modal__evidence-options">
+                      <label className="report-modal__upload">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(event) => {
+                            stopCamera()
+                            setCapturedPhoto(null)
+                            setDraft((current) => ({
+                              ...current,
+                              photoName: event.target.files?.[0]?.name ?? '',
+                            }))
+                          }}
+                        />
+                        <span className="report-modal__upload-button">
+                          <span aria-hidden="true">＋</span>
+                          <span>{draft.photoName || 'Subir archivo'}</span>
+                        </span>
+                      </label>
                       <button
                         type="button"
                         className="button button--secondary report-modal__camera-toggle"
-                        onClick={startCamera}
-                        disabled={isCameraStarting}
+                        onClick={cameraStream || isCameraStarting ? stopCamera : startCamera}
+                        aria-expanded={Boolean(cameraStream || isCameraStarting)}
                       >
-                        {isCameraStarting ? 'Activando cámara…' : 'Tomar una foto'}
+                        {cameraStream ? 'Cancelar cámara' : isCameraStarting ? 'Cancelar activación' : 'Tomar una foto'}
                       </button>
-                    )}
+                    </div>
+                    <p className="report-modal__evidence-note">
+                      La foto queda seleccionada en este dispositivo; el envío actual solo guarda categoría, descripción y ubicación.
+                    </p>
                     {cameraError && <p className="report-modal__error" role="alert">{cameraError}</p>}
                     {cameraStream && (
                       <div className="report-modal__camera-view">
                         <video ref={cameraVideoRef} autoPlay playsInline muted aria-label="Vista previa de la cámara" />
                         <div className="report-modal__camera-actions">
                           <button type="button" className="button" onClick={captureCameraPhoto}>Capturar foto</button>
-                          <button type="button" className="button button--secondary" onClick={stopCamera}>Cancelar cámara</button>
                         </div>
                       </div>
                     )}
@@ -514,7 +514,7 @@ function HomePage() {
                         Foto capturada: <strong>{capturedPhoto.name}</strong>
                       </p>
                     )}
-                  </div>
+                  </fieldset>
                   <div className="report-modal__actions">
                     <button type="button" className="button button--secondary" onClick={closeModal}>Cancelar</button>
                     <button type="submit" className="button">Publicar reporte</button>

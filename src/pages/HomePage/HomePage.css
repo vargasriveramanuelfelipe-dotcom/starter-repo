@@ -615,19 +615,50 @@
   font-size: 0.82rem;
 }
 
-.report-modal__upload {
-  position: relative;
+.report-modal__evidence {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
 }
 
-.report-modal__upload > span:first-of-type {
+.report-modal__evidence legend {
+  margin-bottom: 0.45rem;
+  color: #233a43;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.report-modal__evidence legend span {
+  margin-left: 0.3rem;
   color: #607078;
   font-weight: 400;
 }
 
+.report-modal__evidence-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.report-modal label.report-modal__upload {
+  display: block;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
 .report-modal__upload input {
   position: absolute;
-  inset: 1.25rem 0 0;
-  height: 3.1rem;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  padding: 0;
   opacity: 0;
   cursor: pointer;
 }
@@ -640,33 +671,46 @@
 .report-modal__upload-button {
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
   min-height: 3.1rem;
   border: 1px dashed #9db0aa;
   background: #f3f6f3;
   padding: 0.65rem 0.8rem;
-  color: #607078;
-  font-weight: 400;
+  color: #23434a;
+  font-size: 0.82rem;
+  font-weight: 750;
 }
 
-.report-modal__evidence-note {
-  margin: -0.5rem 0 0;
-  color: #64737a;
-  font-size: 0.72rem;
-  line-height: 1.45;
+.report-modal__upload-button > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.report-modal__camera {
-  display: grid;
-  gap: 0.65rem;
+.report-modal__upload:hover .report-modal__upload-button,
+.report-modal__camera-toggle:hover {
+  border-color: #156b70;
+  background: #eaf3f0;
 }
 
 .report-modal__camera-toggle {
-  justify-self: start;
-  min-height: 2.7rem;
+  width: 100%;
+  min-height: 3.1rem;
+  border: 1px dashed #9db0aa;
+  background: #f3f6f3;
+  color: #23434a;
+  font-size: 0.82rem;
+  font-weight: 750;
 }
 
-.report-modal__camera-toggle:disabled {
-  cursor: wait;
+.report-modal__evidence-note {
+  margin: 0;
+  color: #64737a;
+  font-size: 0.72rem;
+  line-height: 1.45;
 }
 
 .report-modal__camera-view {
@@ -706,6 +750,12 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
   margin-top: 0.35rem;
+}
+
+@media (max-width: 480px) {
+  .report-modal__evidence-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 800px) {
